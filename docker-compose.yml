@@ -1,0 +1,84 @@
+name: "dev-stack"
+
+services:
+  zookeeper:
+    container_name: 'zookeeper'
+    image: confluentinc/cp-zookeeper:7.9.0
+    ports:
+      - "2181:2181"
+    networks:
+      - network
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  kafka_ui:
+    container_name: 'kafka-ui'
+    image: provectuslabs/kafka-ui:latest
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    networks:
+      - network
+    depends_on:
+      - kafka
+  kafka:
+    container_name: 'kafka'
+    image: confluentinc/cp-kafka:7.9.0
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    volumes:
+      - volume-kafka:/var/lib/kafka
+    networks:
+      - network
+    depends_on:
+      - zookeeper
+
+  elasticsearch:
+    container_name: 'elasticsearch'
+    image: elasticsearch:8.17.3
+    environment:
+      - discovery.type=single-node
+      - xpack.security.transport.ssl.enabled=false #Включить для прода SSL!
+      - xpack.security.http.ssl.enabled=false #Включить для прода SSL!
+      - xpack.security.enabled=false #На проде нужна обязательно авторизация
+      - ELASTIC_PASSWORD="123123123"
+    ports:
+      - 9200:9200
+      - 9300:9300
+    volumes:
+      - volume-elasticsearch:/usr/share/elasticsearch/data
+    networks:
+      - network
+
+  redis:
+    container_name: 'redis'
+    image: redis:latest
+    environment:
+      - REDIS_PASSWORD=password
+      - REDIS_USER=user
+      - REDIS_USER_PASSWORD=password
+    ports:
+      - 6379:6379
+    volumes:
+      - volume-redis:/data
+    networks:
+      - network
+
+volumes:
+  volume-kafka:
+  volume-redis:
+  volume-elasticsearch:
+    driver: 'local'
+
+networks:
+  network:
+    driver: 'bridge'
